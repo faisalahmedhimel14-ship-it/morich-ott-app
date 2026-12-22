@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.MorichOTT" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">#0B0F19</item>
+        <item name="android:statusBarColor">#0B0F19</item>
+        <item name="android:navigationBarColor">#0B0F19</item>
+        <item name="colorPrimary">#EC1D64</item>
+        <item name="colorAccent">#EC1D64</item>
+    </style>
+</resources>
