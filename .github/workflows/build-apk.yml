@@ -1,0 +1,36 @@
+name: Build Morich OTT Universal APK (Mobile + TV)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Universal APK (Mobile + Android TV)
+        run: gradle assembleDebug
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk Morich-OTT-Mobile-TV-v2.apk
+
+      - name: Upload Morich-OTT-Mobile-TV-v2.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: Morich-OTT-Mobile-TV-APK
+          path: Morich-OTT-Mobile-TV-v2.apk
