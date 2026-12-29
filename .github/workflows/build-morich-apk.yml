@@ -27,9 +27,9 @@ jobs:
         env:
           MORICH_KEYSTORE_B64: ${{ secrets.MORICH_KEYSTORE_B64 }}
           MORICH_KEYSTORE_PASS: ${{ secrets.MORICH_KEYSTORE_PASS }}
-          MORICH_VERSION_CODE: ${{ 300 + github.run_number }}
-          MORICH_VERSION_NAME: 3.0.${{ github.run_number }}
         run: |
+          export MORICH_VERSION_CODE=$((300 + GITHUB_RUN_NUMBER))
+          export MORICH_VERSION_NAME="3.0.${GITHUB_RUN_NUMBER}"
           chmod +x gradlew
           if [ -n "$MORICH_KEYSTORE_B64" ]; then
             echo "$MORICH_KEYSTORE_B64" | base64 -d > app/morich-release.p12
