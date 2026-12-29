@@ -110,8 +110,8 @@ if (existsSync(fp)) {
 
 // Auto-increment versionCode + Release signing config (PKCS12)
 if (!g.includes('MORICH_VERSION_CODE')) {
-  g = g.replace(/versionCode\s+\d+/, 'versionCode (System.getenv("MORICH_VERSION_CODE") ?: "300").toInteger()');
-  g = g.replace(/versionName\s+"[^"]+"/, 'versionName (System.getenv("MORICH_VERSION_NAME") ?: "3.0.0")');
+  g = g.replace(/versionCode\s+\d+/, 'versionCode = Integer.parseInt(System.getenv("MORICH_VERSION_CODE") ?: "300")');
+  g = g.replace(/versionName\s+"[^"]+"/, 'versionName = System.getenv("MORICH_VERSION_NAME") ?: "3.0.0"');
 }
 if (!g.includes('morich-release.p12')) {
   g = g.replace('    buildTypes {', `    signingConfigs {
