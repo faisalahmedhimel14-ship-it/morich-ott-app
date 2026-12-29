@@ -43,8 +43,7 @@ if (!src.includes('ExternalPlayerPlugin')) {
 }`);
   writeFileSync(main, src);
 }
-if (!src.includes('NativePlayerPlugin')) writeFileSync(main, src.replace('registerPlugin(ExternalPlayerPlugin.class);', 'registerPlugin(ExternalPlayerPlugin.class);\n        registerPlugin(NativePlayerPlugin.class);
-        registerPlugin(AppUpdaterPlugin.class);'));
+if (!src.includes('NativePlayerPlugin')) writeFileSync(main, src.replace('registerPlugin(ExternalPlayerPlugin.class);', 'registerPlugin(ExternalPlayerPlugin.class);\n        registerPlugin(NativePlayerPlugin.class);'));
 
 // manifest: Android TV launcher, plain-http BDIX servers, microphone for voice search
 const mf = join(android, 'app/src/main/AndroidManifest.xml');
