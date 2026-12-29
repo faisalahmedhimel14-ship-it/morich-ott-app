@@ -1,3 +1,5 @@
+import { getLists } from '../lib/userLists';
+import { setPlayback } from './Player';
 import type { Title } from '@janala/core';
 import { Info, Laptop, Play, Plus } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -29,7 +31,7 @@ function Hero({ titles }: { titles: Title[] }) {
   const go = () => nav('/title/' + encodeURIComponent(title.key));
   return (
     <div
-      className="relative h-[64vh] min-h-[27.5rem] w-full overflow-hidden [contain:paint] md:h-[82vh]"
+      className="morich-hero relative h-[64vh] min-h-[27.5rem] w-full overflow-hidden [contain:paint] md:h-[82vh]"
       onMouseEnter={() => setHold(true)}
       onMouseLeave={() => setHold(false)}
       onFocusCapture={() => setHold(true)}
@@ -148,7 +150,12 @@ export function Home() {
   return (
     <div className="pb-10">
       {heroes.length > 0 && <Hero titles={heroes} />}
-      <div className="relative z-10 mt-2 md:-mt-32">
+      <div className="morich-rows relative z-10 mt-2 md:-mt-32">
+        {(() => {
+          const wl = getLists().watchLater;
+          const wlItems = wl.length ? useStore.getState().catalog.filter((x) => wl.includes(x.key)).slice(0, 20) : [];
+          return wlItems.length ? <Row key="watchlater" row={{ id: 'watchlater', title: 'Watch Later', titleBn: 'পরে দেখুন', items: wlItems }} /> : null;
+        })()}
         {rows.map((r) => (
           <Row key={r.id} row={r} />
         ))}

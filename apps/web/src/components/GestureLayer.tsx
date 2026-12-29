@@ -46,7 +46,7 @@ export function GestureLayer({ video, uiVisible, onShowUi, onToggleFull, onBrigh
   };
   const togglePlay = () => {
     const el = video.current;
-    if (el) el.paused ? el.play() : el.pause();
+    onShowUi();
   };
 
   return (

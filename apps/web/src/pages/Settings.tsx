@@ -30,7 +30,7 @@ function Card({ children }: { children: ReactNode }) {
 
 const ONLINE_ADDON = 'https://janala-directory.janala-bd.workers.dev/stremio/manifest.json';
 
-/** "Add Janala to Stremio" — the PC's own addon (full library) and the online one (per ISP). */
+/** "Add Morich OTT to Stremio" — the PC's own addon (full library) and the online one (per ISP). */
 function StremioCard() {
   useLang();
   const local = platform() === 'hub' ? `http://127.0.0.1:${location.port || '7777'}/stremio/manifest.json` : null;
@@ -72,8 +72,8 @@ const CHECKS: { name: string; url: string; img?: boolean }[] = [
   { name: 'Movie info (http)', url: 'http://v3-cinemeta.strem.io/manifest.json' },
   { name: 'Covers (https)', url: 'https://image.tmdb.org/t/p/w92/pB8BM7pdSp6B6Ih7QZ4DrQ3PmJK.jpg', img: true },
   { name: 'Covers (http)', url: 'http://image.tmdb.org/t/p/w92/pB8BM7pdSp6B6Ih7QZ4DrQ3PmJK.jpg', img: true },
-  { name: 'Janala directory (https)', url: 'https://janala-directory.janala-bd.workers.dev/v1/whoami' },
-  { name: 'Janala directory (http)', url: 'http://janala-directory.janala-bd.workers.dev/v1/whoami' },
+  { name: 'Morich OTT directory (https)', url: 'https://janala-directory.janala-bd.workers.dev/v1/whoami' },
+  { name: 'Morich OTT directory (http)', url: 'http://janala-directory.janala-bd.workers.dev/v1/whoami' },
 ];
 function checkOne(c: { url: string; img?: boolean }): Promise<boolean> {
   return new Promise((ok) => {
@@ -117,8 +117,8 @@ function ConnectionCheck() {
 }
 
 const PLAYERS = [
-  ['vlc', 'Janala (VLC) — plays every file', 'জানালা (VLC) — সব ফাইল চলে'],
-  ['exo', 'Janala (ExoPlayer) — lighter', 'জানালা (ExoPlayer) — হালকা'],
+  ['vlc', 'Morich OTT (VLC) — plays every file', 'Morich OTT (VLC) — সব ফাইল চলে'],
+  ['exo', 'Morich OTT (ExoPlayer) — lighter', 'Morich OTT (ExoPlayer) — হালকা'],
   ['mx', 'MX Player', 'MX Player'],
   ['vlcapp', 'VLC app', 'VLC অ্যাপ'],
   ['ask', 'Ask every time', 'প্রতিবার জিজ্ঞেস করুন'],
@@ -186,7 +186,7 @@ export function SettingsPage() {
         <Toggle on={s.shareServers} onPress={() => settings.set({ shareServers: !s.shareServers })} label={t('share')} sub={t('shareSub')} />
         <div className="rounded-2xl bg-white/5 p-4">
           <p className="font-semibold">{lang === 'bn' ? 'Home-এ সবার ওপরে' : 'Keep on top of Home'}</p>
-          <p className="mb-3 text-sm text-white/55">{lang === 'bn' ? 'যে ধরনগুলো বেশি দেখেন, বেছে নিন — Home-এ সবার আগে থাকবে। (যা বেশি দেখেন, জানালা নিজেও সেগুলো ওপরে আনে।)' : 'Pick the kinds you watch most — they stay at the top of Home. (Janala also moves up what you watch most.)'}</p>
+          <p className="mb-3 text-sm text-white/55">{lang === 'bn' ? 'যে ধরনগুলো বেশি দেখেন, বেছে নিন — Home-এ সবার আগে থাকবে। (যা বেশি দেখেন, Morich OTT নিজেও সেগুলো ওপরে আনে।)' : 'Pick the kinds you watch most — they stay at the top of Home. (Morich OTT also moves up what you watch most.)'}</p>
           <div className="flex flex-wrap gap-2">
             {PINNABLE_ROWS.filter((r) => !['wrestling', 'shows', '4k'].includes(r.id)).map((r) => {
               const on = (s.pinRows ?? []).includes(r.id);
@@ -221,8 +221,8 @@ export function SettingsPage() {
             {(s.playerEngine === 'mx' || s.playerEngine === 'vlcapp') && (
               <p className="text-xs text-white/45">
                 {lang === 'bn'
-                  ? 'অ্যাপটা ফোন/টিভিতে ইনস্টল থাকতে হবে। না থাকলে জানালার প্লেয়ারে চলবে। Continue watching ঠিকই থাকবে।'
-                  : 'The app must be installed. If it isn’t, Janala’s own player is used. Continue watching still works.'}
+                  ? 'অ্যাপটা ফোন/টিভিতে ইনস্টল থাকতে হবে। না থাকলে Morich OTT-এর প্লেয়ারে চলবে। Continue watching ঠিকই থাকবে।'
+                  : 'The app must be installed. If it isn’t, Morich OTT’s own player is used. Continue watching still works.'}
               </p>
             )}
           </div>
@@ -248,7 +248,7 @@ export function SettingsPage() {
         <h3 className="text-sm font-semibold uppercase tracking-widest text-white/50">{t('about')}</h3>
         <div className="rounded-2xl bg-white/5 p-5 text-sm leading-relaxed text-white/70">
           <p>
-            <b className="text-white">Janala</b> {APP_VERSION}
+            <b className="text-white">Morich OTT</b> {APP_VERSION} &middot; &copy; 2026 InsaSoft System (Based on Janala, AGPL-3.0)
             {apk && <> · {lang === 'bn' ? 'অ্যাপ (APK)' : 'app (APK)'} {apk}</>} · free & open source (AGPL-3.0).
           </p>
           <p className="mt-2">{t('disclaimer')}</p>

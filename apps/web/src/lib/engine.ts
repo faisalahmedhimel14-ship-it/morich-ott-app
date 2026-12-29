@@ -48,6 +48,30 @@ let metas = new Map<string, Meta | null>();
 let trendingIds = new Set<string>();
 let rebuildTimer: ReturnType<typeof setTimeout> | null = null;
 
+const DEAD_KEY = 'morich_dead_titles';
+const DEAD_TTL = 48 * 3600 * 1000;
+function loadDead(): Record<string, number> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(DEAD_KEY) || '{}');
+    const now = Date.now(), out: Record<string, number> = {};
+    for (const [k, ts] of Object.entries(raw)) if (typeof ts === 'number' && now - ts < DEAD_TTL) out[k] = ts;
+    return out;
+  } catch { return {}; }
+}
+const deadTitles: Record<string, number> = loadDead();
+export function markDeadTitle(key: string) {
+  if (!key) return;
+  deadTitles[key] = Date.now();
+  try { localStorage.setItem(DEAD_KEY, JSON.stringify(deadTitles)); } catch {}
+  scheduleRebuild(150);
+}
+function clearDeadTitle(key: string) {
+  if (deadTitles[key]) {
+    delete deadTitles[key];
+    try { localStorage.setItem(DEAD_KEY, JSON.stringify(deadTitles)); } catch {}
+  }
+}
+
 function enabledServers() {
   return useStore.getState().servers.filter((s) => s.enabled !== false);
 }
@@ -58,10 +82,11 @@ function rebuild() {
   for (const [id, list] of items) if (live.has(id)) for (const it of list) all.push(it);
   const known = new Map<string, Meta>();
   for (const [k, v] of metas) if (v) known.set(k, v);
-  const catalog = buildCatalog(all, known);
+  const nowTs = Date.now();
+  const catalog = buildCatalog(all, known).filter((t) => t.sources.length > 0 && (!deadTitles[t.key] || nowTs - deadTitles[t.key] >= DEAD_TTL));
   const p = useStore.getState().progress;
   const continueKeys = Object.entries(p)
-    .filter(([, v]) => v.pos > 60 && v.pos < v.dur * 0.93)
+    .filter(([k, v]) => v.pos > 30 && (k.includes('|') ? !(v as any).doneAll : v.pos < v.dur * 0.93))
     .sort((a, b) => b[1].at - a[1].at)
     .map(([k]) => k.split('|')[0]);
   const watched = Object.entries(p)
@@ -127,6 +152,8 @@ async function scanServer(s: ServerEntry) {
     try {
       const ch = await conn.channels!(ctx(), s);
       const others = useStore.getState().channels.filter((c) => c.serverId !== s.id);
+      const prevCh = await db.get<Channel[]>('channels:' + s.id);
+      if (prevCh && prevCh.length) return;
       useStore.setState({ channels: [...others, ...ch] });
       await db.set('channels:' + s.id, ch);
     } catch {
@@ -237,15 +264,25 @@ export async function init() {
   useStore.setState({ servers });
   const [m, prog] = await Promise.all([db.get<[string, Meta][]>('metas'), db.get<Record<string, Progress>>('progress')]);
   metas = new Map(m ?? []);
-  useStore.setState({ progress: prog ?? {} });
+  let uProg = prog ?? {}; try { const r = await fetch('/api/user/progress', { credentials: 'same-origin' }); const j = await r.json(); if (j && j.user) uProg = j.progress || {}; } catch {} useStore.setState({ progress: uProg });
   const channels: Channel[] = [];
+  const liveSrvs = servers.filter((s) => isLiveKind(s.kind));
+  const vodSrvs = servers.filter((s) => !isLiveKind(s.kind));
   await Promise.all(
-    servers.map(async (s) => {
-      if (isLiveKind(s.kind)) channels.push(...((await db.get<Channel[]>('channels:' + s.id)) ?? []));
-      else items.set(s.id, newestFirst((await db.get<RawItem[]>('items:' + s.id)) ?? []));
+    liveSrvs.map(async (s) => {
+      channels.push(...((await db.get<Channel[]>('channels:' + s.id)) ?? []));
     }),
   );
   useStore.setState({ channels, ready: true });
+  const vodDone = Promise.all(
+    vodSrvs.map(async (s) => {
+      const list = (await db.get<RawItem[]>('items:' + s.id)) ?? [];
+      if (list.length) {
+        items.set(s.id, newestFirst(list));
+        scheduleRebuild(120);
+      }
+    }),
+  );
   // the PC app reads this to know whether it may share to the online Stremio addon
   let lastShare: boolean | undefined;
   const syncPrefs = () => {
@@ -260,15 +297,14 @@ export async function init() {
     if (now !== pins) (pins = now), scheduleRebuild(50);
   });
   // clean up websites that an older version added as "servers"
-  for (const s of servers) if (s.source === 'discovered' && s.lastScan && !isLiveKind(s.kind) && !(items.get(s.id)?.length)) removeServer(s.id);
+  vodDone.then(() => { for (const s of servers) if (s.source === 'discovered' && s.lastScan && !isLiveKind(s.kind) && !(items.get(s.id)?.length)) removeServer(s.id); });
   rebuild();
   directory.whoami().then((w) => w && useStore.setState({ isp: w.isp }));
   directory.trending().then((list) => {
     trendingIds = new Set(list.map((x) => `tmdb:${x.tmdbId}`));
     scheduleRebuild(500);
   });
-  refresh().then(() => discover());
-  setInterval(() => (refresh(), discover()), RESCAN_AFTER);
+  // Auto-scan & auto-discover disabled (manual only)
 }
 
 /** User typed / scanned / paired a link. Returns how many servers were added. */
@@ -413,7 +449,10 @@ export interface SourceOption {
 }
 
 /** Resolve every server that has this title, fastest first. */
+const _resCache = new Map<string, { at: number; data: SourceOption[] }>();
 export async function resolveTitle(title: Title, onEach?: (o: SourceOption) => void): Promise<SourceOption[]> {
+  const hit = _resCache.get(title.key);
+  if (hit && Date.now() - hit.at < 900000) { hit.data.forEach((o) => onEach?.(o)); return hit.data; }
   const servers = new Map(useStore.getState().servers.map((s) => [s.id, s]));
   const srcs = title.sources
     .map((it) => ({ it, s: servers.get(it.serverId) }))
@@ -423,7 +462,7 @@ export async function resolveTitle(title: Title, onEach?: (o: SourceOption) => v
   await Promise.all(
     srcs.map(async ({ it, s }) => {
       try {
-        const r = await connectorFor(s.kind)!.resolve(ctx(), s, it);
+        const r = await Promise.race([connectorFor(s.kind)!.resolve(ctx(), s, it), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), 5500))]);
         if (!r.files.length && !r.episodes?.length) return;
         const o: SourceOption = { server: s, item: it, files: r.files, episodes: r.episodes, overview: r.overview };
         out.push(o);
@@ -433,7 +472,9 @@ export async function resolveTitle(title: Title, onEach?: (o: SourceOption) => v
       }
     }),
   );
-  return out.sort((a, b) => (a.server.latencyMs ?? 9e9) - (b.server.latencyMs ?? 9e9));
+  const sorted = out.sort((a, b) => (a.server.latencyMs ?? 9e9) - (b.server.latencyMs ?? 9e9));
+  if (sorted.length) { clearDeadTitle(title.key); _resCache.set(title.key, { at: Date.now(), data: sorted }); } else { markDeadTitle(title.key); }
+  return sorted;
 }
 
 export async function freshChannelUrl(c: Channel): Promise<string> {
@@ -453,7 +494,7 @@ export function saveProgress(key: string, p: Progress, flush = false) {
   if (progressTimer) clearTimeout(progressTimer);
   const write = () => {
     progressTimer = null;
-    db.set('progress', useStore.getState().progress);
+    const curP = useStore.getState().progress; db.set('progress', curP); fetch('/api/user/progress', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ progress: curP }) }).catch(() => {});
     scheduleRebuild(100);
   };
   if (flush) write();

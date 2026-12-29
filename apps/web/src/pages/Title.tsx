@@ -11,6 +11,7 @@ import { openExternal } from '../lib/native';
 import { setPlayback, type Playback } from './Player';
 import { BackdropMotion } from '../components/BackdropMotion';
 import { useStore } from '../lib/store';
+import { getLists, toggleList } from '../lib/userLists';
 
 function fmtSize(b?: number) {
   if (!b) return '';
@@ -27,13 +28,14 @@ export function TitlePage() {
   const [loading, setLoading] = useState(true);
   const [sel, setSel] = useState(0);
   const [season, setSeason] = useState<number | null>(null);
+  const [uLists, setULists] = useState(() => getLists());
 
   useEffect(() => {
     if (!title) return;
     ensureMeta(title);
     setOpts([]);
     setLoading(true);
-    resolveTitle(title, (o) => setOpts((p) => [...p, o].sort((a, b) => (a.server.latencyMs ?? 9e9) - (b.server.latencyMs ?? 9e9)))).finally(() => setLoading(false));
+    resolveTitle(title, (o) => { setLoading(false); const fs = getLists().favServers; setOpts((p) => p.some((x) => x.server.id === o.server.id) ? p : [...p, o].sort((a, b) => (fs.includes(b.server.id) ? 1 : 0) - (fs.includes(a.server.id) ? 1 : 0) || (a.server.latencyMs ?? 9e9) - (b.server.latencyMs ?? 9e9))); }).finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title?.key]);
 
@@ -67,7 +69,7 @@ export function TitlePage() {
   const resumeEntry = Object.entries(progress).filter(([k]) => k.startsWith(title.key + '|')).sort((a, b) => b[1].at - a[1].at)[0];
 
   return (
-    <div className="relative min-h-screen pb-16">
+    <div className="morich-title-page relative min-h-screen pb-16">
       <div className="absolute inset-x-0 top-0 h-[80vh] overflow-hidden [contain:paint]">
         <BackdropMotion title={title} files={opts.flatMap((o) => o.files)} delay={1800} className={m?.backdrop ? 'opacity-70' : ''} />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/70 to-ink-950/10" />
@@ -130,14 +132,13 @@ export function TitlePage() {
                   </Button>
                 )
               )}
-              {cur?.files[0] && (
-                <Button variant="glass" icon={<ExternalLink className="h-5 w-5" />} onPress={() => openExternal(cur.files[0].url, title.title)}>
-                  {t('openExternal')}
-                </Button>
-              )}
+              <button type="button" onClick={() => setULists(toggleList('watchLater', title.key))} className={`rounded-xl border px-4 py-2.5 text-sm font-semibold ${uLists.watchLater.includes(title.key) ? 'border-blue-500 bg-blue-600 text-white' : 'border-white/15 bg-white/10 text-white hover:bg-white/20'}`}>{uLists.watchLater.includes(title.key) ? 'Saved ✓' : '+ Watch Later'}</button>
+              <button type="button" onClick={() => setULists(toggleList('favTitles', title.key))} className={`rounded-xl border px-4 py-2.5 text-sm font-semibold ${uLists.favTitles.includes(title.key) ? 'border-rose-500 bg-rose-600 text-white' : 'border-white/15 bg-white/10 text-white hover:bg-white/20'}`}>{uLists.favTitles.includes(title.key) ? '♥ Favourited' : '♡ Favourite'}</button>
+              {cur?.files?.[0]?.url && <a href={'/stream?u=' + encodeURIComponent(cur.files[0].url)} download className="inline-flex items-center rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/20">Download</a>}
             </div>
 
             {/* servers & qualities */}
+            {cur && <div className="mt-4"><button type="button" onClick={() => setULists(toggleList('favServers', cur.server.id))} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${uLists.favServers.includes(cur.server.id) ? 'border-amber-400 bg-amber-500/20 text-amber-300' : 'border-white/15 bg-white/5 text-white/75 hover:bg-white/15'}`}>{uLists.favServers.includes(cur.server.id) ? '★ Favourite Server' : '☆ Make this server a favourite'}</button></div>}
             <h3 className="mt-9 text-sm font-semibold uppercase tracking-widest text-white/50">{t('chooseServer')}</h3>
             <Zone className="mt-3 flex flex-wrap gap-2">
               {opts.map((o, i) => (

@@ -73,7 +73,57 @@ export function buildCatalog(items: Iterable<RawItem>, metas: Map<string, Meta> 
     const m = metas.get(t.key);
     if (m) applyMeta(t, m);
   }
-  return [...map.values()];
+  const mergeInto = (keep: Title, dup: Title) => {
+    const seenSrc = new Set(keep.sources.map((s: any) => `${s.serverId}|${s.id ?? ''}|${s.url ?? s.path ?? s.href ?? ''}`));
+    for (const s of dup.sources as any[]) {
+      const sk = `${s.serverId}|${s.id ?? ''}|${s.url ?? s.path ?? s.href ?? ''}`;
+      if (!seenSrc.has(sk)) { seenSrc.add(sk); keep.sources.push(s); }
+    }
+    if (!keep.year && dup.year) keep.year = dup.year;
+    if (!keep.poster && dup.poster) keep.poster = dup.poster;
+    for (const p of dup.posterCandidates) if (keep.posterCandidates.length < 6 && !keep.posterCandidates.includes(p)) keep.posterCandidates.push(p);
+    if (dup.addedAt && (!keep.addedAt || dup.addedAt > keep.addedAt)) keep.addedAt = dup.addedAt;
+    for (const c of dup.categories) if (!keep.categories.includes(c)) keep.categories.push(c);
+    for (const g of dup.tags) if (!keep.tags.includes(g)) keep.tags.push(g);
+    if (dup.quality && (QUALITY_RANK[dup.quality] ?? -1) > (QUALITY_RANK[keep.quality ?? ''] ?? -1)) keep.quality = dup.quality;
+    keep.hits += dup.hits;
+    if (!keep.meta && dup.meta) applyMeta(keep, dup.meta);
+    else if (keep.meta && dup.meta) {
+      if (!keep.meta.backdrop && dup.meta.backdrop) keep.meta.backdrop = dup.meta.backdrop;
+      if (!keep.meta.overview && dup.meta.overview) keep.meta.overview = dup.meta.overview;
+      if (!keep.meta.trailer && dup.meta.trailer) keep.meta.trailer = dup.meta.trailer;
+      if ((dup.meta.rating ?? 0) > (keep.meta.rating ?? 0)) keep.meta.rating = dup.meta.rating;
+    }
+  };
+  const deduped: Title[] = [];
+  const byId = new Map<string, Title>();
+  const byNoYear = new Map<string, Title>();
+  for (const t of map.values()) {
+    const ids: string[] = [];
+    if (t.meta?.tmdbId) ids.push(`${t.type}:tmdb:${t.meta.tmdbId}`);
+    if (t.meta?.imdbId) ids.push(`${t.type}:imdb:${t.meta.imdbId}`);
+    if (t.meta?.poster) ids.push(`${t.type}:poster:${t.meta.poster}`);
+    const effTitle = t.meta?.title || t.title;
+    const effYear = t.meta?.year || t.year;
+    ids.push(titleKey(effTitle, effYear, t.type));
+    const noYearKey = titleKey(effTitle, undefined, t.type);
+    let existing: Title | undefined;
+    for (const id of ids) { existing = byId.get(id); if (existing) break; }
+    if (!existing) {
+      const ny = byNoYear.get(noYearKey);
+      if (ny && (!ny.year || !effYear || Math.abs((ny.meta?.year || ny.year || 0) - (effYear || 0)) <= 1)) existing = ny;
+    }
+    if (existing) {
+      mergeInto(existing, t);
+      for (const id of ids) byId.set(id, existing);
+      if (!byNoYear.has(noYearKey)) byNoYear.set(noYearKey, existing);
+    } else {
+      deduped.push(t);
+      for (const id of ids) byId.set(id, t);
+      if (!byNoYear.has(noYearKey)) byNoYear.set(noYearKey, t);
+    }
+  }
+  return deduped;
 }
 
 export function applyMeta(t: Title, m: Meta) {

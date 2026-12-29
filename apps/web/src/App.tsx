@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { HashRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Splash } from './components/AnimatedLogo';
+import { AppDownloadCard } from './components/AppDownloadCard';
 import { BottomNav, SideNav } from './components/Nav';
 import { Spinner } from './components/ui';
 import { init } from './lib/engine';
@@ -20,6 +21,8 @@ const Search = lazy(() => import('./pages/Search').then((m) => ({ default: m.Sea
 const SettingsPage = lazy(() => import('./pages/Settings').then((m) => ({ default: m.SettingsPage })));
 const Servers = lazy(() => import('./pages/Servers').then((m) => ({ default: m.Servers })));
 const Live = lazy(() => import('./pages/Live').then((m) => ({ default: m.Live })));
+const Account = lazy(() => import('./pages/Account').then((m) => ({ default: m.Account })));
+const YouTube = lazy(() => import('./pages/YouTube').then((m) => ({ default: m.YouTube })));
 const Player = lazy(() => import('./pages/Player').then((m) => ({ default: m.Player })));
 
 function Shell() {
@@ -32,7 +35,8 @@ function Shell() {
   const [minTime, setMinTime] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setMinTime(true), 1400);
-    return () => clearTimeout(t);
+    const f = setTimeout(() => setSplash('off'), 3000);
+    return () => { clearTimeout(t); clearTimeout(f); };
   }, []);
   useEffect(() => {
     if (ready && minTime && splash === 'on') {
@@ -83,7 +87,7 @@ function Shell() {
   });
 
   const splashEl = splash !== 'off' ? <Splash leaving={splash === 'leaving'} /> : null;
-  if (!onboarded)
+  if (false && !onboarded)
     return (
       <>
         <Onboarding />
@@ -105,17 +109,24 @@ function Shell() {
         >
         <div key={loc.pathname} className="animate-pageIn">
         <Routes location={loc}>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<Navigate to="/home" replace />} />
+          <Route path="/home" element={<Home />} />
+          <Route path="/movies" element={<Browse />} />
+          <Route path="/series" element={<Browse />} />
           <Route path="/browse/:id" element={<Browse />} />
           <Route path="/title/:key" element={<TitlePage />} />
           <Route path="/play" element={<Player />} />
           <Route path="/live" element={<Live />} />
+          <Route path="/account" element={<Account />} />
+          <Route path="/youtube" element={<YouTube />} />
           <Route path="/search" element={<Search />} />
           <Route path="/servers" element={<Servers />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Routes>
         </div>
         </Suspense>
+      {!fullscreen && <AppDownloadCard />}
+      {!fullscreen && <footer className="py-6 pb-20 md:pb-6 text-center text-xs text-white/40">Morich OTT - &copy; 2026 InsaCloud System. All rights reserved.</footer>}
       </main>
       {!fullscreen && <BottomNav />}
       {!fullscreen && <UpdateBar />}
@@ -133,7 +144,7 @@ function Shell() {
   );
 }
 
-/** "A new Janala is ready" — reload (PC) or download a new APK / exe when the installed one is too old. */
+/** "A new Morich OTT is ready" — reload (PC) or download a new APK / exe when the installed one is too old. */
 function UpdateBar() {
   useLang();
   const ui = useStore((s) => s.uiUpdateReady);
@@ -155,8 +166,8 @@ function UpdateBar() {
 
 export function App() {
   return (
-    <HashRouter>
+    <BrowserRouter>
       <Shell />
-    </HashRouter>
+    </BrowserRouter>
   );
 }

@@ -5,11 +5,11 @@ import legacy from '@vitejs/plugin-legacy';
 // Smart TVs run old browser engines (Tizen 4 ≈ Chrome 56, webOS 4 ≈ Chrome 53),
 // so we ship a legacy bundle next to the modern one.
 export default defineConfig({
-  base: './',
+  base: '/',
   define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(process.env.APP_VERSION || 'dev') },
   plugins: [
     react(),
-    legacy({ targets: ['chrome >= 53', 'safari >= 12', 'samsung >= 6'], modernPolyfills: true }),
+    legacy({ targets: ['chrome >= 53', 'safari >= 12', 'samsung >= 6'], modernPolyfills: true, modernTargets: ['chrome >= 61', 'safari >= 12'] }),
   ],
   server: {
     host: true,
@@ -17,5 +17,5 @@ export default defineConfig({
     // dev: the Hub (npm run hub) does the cross-origin fetching
     proxy: { '/proxy': 'http://127.0.0.1:7777', '/hub-info': 'http://127.0.0.1:7777' },
   },
-  build: { outDir: 'dist', sourcemap: false, chunkSizeWarningLimit: 900 },
+  build: { target: ['chrome61', 'safari12', 'es2017'], outDir: 'dist', sourcemap: false, chunkSizeWarningLimit: 900 },
 });

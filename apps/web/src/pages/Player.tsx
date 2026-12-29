@@ -1,5 +1,5 @@
 import type { MediaFile } from '@janala/core';
-import { AlertTriangle, ArrowLeft, Captions, Check, ExternalLink, Maximize, Minimize, Pause, Play, RotateCcw, RotateCw, Shuffle } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Captions, Check, ExternalLink, Maximize, Minimize, Pause, Play, RotateCcw, RotateCw, Shuffle, SlidersHorizontal, SkipForward } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
@@ -39,9 +39,23 @@ export function setPlayback(p: Playback) {
 const langOf = (label: string) => (/english|\beng?\b/i.test(label) ? 'eng' : /বাংলা|bangla|bengali/i.test(label) ? 'ben' : /hindi/i.test(label) ? 'hin' : undefined);
 
 /** how far one press jumps: the longer ← / → is held, the bigger the jump (10 s → 30 s → 1 min → 5 min) */
+type PlayerPrefs = { jumpSec: number; resumeBack: number; skipIntro: boolean; autoFallback: boolean };
+const DEFAULT_PREFS: PlayerPrefs = { jumpSec: 10, resumeBack: 2, skipIntro: true, autoFallback: true };
+function loadPlayerPrefs(): PlayerPrefs {
+  try {
+    const raw = localStorage.getItem('morich_player_prefs');
+    if (!raw) return { ...DEFAULT_PREFS };
+    return { ...DEFAULT_PREFS, ...JSON.parse(raw) };
+  } catch { return { ...DEFAULT_PREFS }; }
+}
+function savePlayerPrefs(p: PlayerPrefs) {
+  try { localStorage.setItem('morich_player_prefs', JSON.stringify(p)); } catch {}
+}
+
 function jumpFor(held: number, dur: number) {
-  const step = held < 4 ? 10 : held < 10 ? 30 : held < 18 ? 60 : 300;
-  return Math.min(step, Math.max(10, dur / 20));
+  const base = loadPlayerPrefs().jumpSec || 10;
+  const step = held < 4 ? base : held < 10 ? Math.max(30, base) : held < 18 ? 60 : 300;
+  return Math.min(step, Math.max(base, dur / 20));
 }
 
 /**
@@ -190,6 +204,11 @@ export function Player() {
   const [bright, setBright] = useState(1);
   const [speed, setSpeed] = useState(1);
   const [speedMenu, setSpeedMenu] = useState(false);
+  const [prefsOpen, setPrefsOpen] = useState(false);
+  const [prefs, setPrefs] = useState<PlayerPrefs>(() => loadPlayerPrefs());
+  const updatePrefs = (patch: Partial<PlayerPrefs>) => {
+    setPrefs((prev) => { const nx = { ...prev, ...patch }; savePlayerPrefs(nx); return nx; });
+  };
   const [native, setNative] = useState(false);
   const [tracks, setTracks] = useState<Tracks | null>(null);
   const [online, setOnline] = useState<OnlineSub[]>([]);
@@ -251,15 +270,15 @@ export function Player() {
     if (pb.file.format === 'web') {
       openExternal(pb.file.url, pb.title).then(() => nav(-1));
     } else if (isAndroid() && settings.get().nativePlayer !== false) {
-      // Android phone / TV: Janala's own ExoPlayer — plays MKV/HEVC and switches embedded audio & subtitles
+      // Android phone / TV: Morich OTT's own ExoPlayer — plays MKV/HEVC and switches embedded audio & subtitles
       setNative(true);
       const withOnline = pb.imdbId ? Promise.race([onlineSubs(pb.imdbId, pb.type ?? 'movie', pb.season, pb.episode), new Promise<OnlineSub[]>((ok) => setTimeout(() => ok([]), 4000))]) : Promise.resolve([] as OnlineSub[]);
       const run = (p: Playback, extra: OnlineSub[], from: number, engine = settings.get().playerEngine): Promise<void> =>
         playNative({ url: p.file.url, title: p.label || p.title, startSec: from, engine, subs: [...(p.file.subs ?? []), ...extra], hasNext: !!p.next?.(), lang: 'en' }).then((r) => {
           if (!r) return setNative(false); // plugin missing (old APK) → web player
           if (r.reason === 'missing') {
-            // the chosen player app isn't on this device → Janala's own player this time
-            toast(t2('MX Player / VLC is not installed — playing in Janala', 'MX Player / VLC ইনস্টল করা নেই — জানালার প্লেয়ারে চলছে'), 'err');
+            // the chosen player app isn't on this device → Morich OTT's own player this time
+            toast(t2('MX Player / VLC is not installed — playing in Morich OTT', 'MX Player / VLC ইনস্টল করা নেই — Morich OTT-এর প্লেয়ারে চলছে'), 'err');
             return run(p, extra, from, 'vlc');
           }
           if (r.position > 3) saveProgress(p.progressKey, { pos: r.position, dur: r.duration, at: Date.now(), label: p.label }, true);
@@ -290,10 +309,10 @@ export function Player() {
     const d = document as Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void };
     const root = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
     if (document.fullscreenElement || d.webkitFullscreenElement) (document.exitFullscreen?.() ?? d.webkitExitFullscreen?.());
-    else (root.requestFullscreen?.() ?? root.webkitRequestFullscreen?.())?.catch?.(() => {});
+    else Promise.resolve(root.requestFullscreen?.() ?? root.webkitRequestFullscreen?.()).then(() => (screen.orientation as any)?.lock?.('landscape').catch(() => {})).catch(() => {});
   }, []);
   useEffect(() => {
-    const on = () => setFull(!!(document.fullscreenElement || (document as Document & { webkitFullscreenElement?: Element }).webkitFullscreenElement));
+    const on = () => { const f = !!(document.fullscreenElement || (document as Document & { webkitFullscreenElement?: Element }).webkitFullscreenElement); setFull(f); if (!f) try { (screen.orientation as any)?.unlock?.(); } catch {} };
     document.addEventListener('fullscreenchange', on);
     document.addEventListener('webkitfullscreenchange', on);
     return () => {
@@ -396,11 +415,7 @@ export function Player() {
           <div className="max-w-md animate-fadeUp">
             <AlertTriangle className="mx-auto h-12 w-12 text-amber-400" />
             <h2 className="mt-4 text-2xl font-bold">{t('playError')}</h2>
-            <p className="mt-2 text-white/60">HEVC / MKV / AC3 — {t('openExternal')}</p>
             <div className="mt-6 flex flex-col gap-3">
-              <Button autoFocus icon={<ExternalLink className="h-5 w-5" />} onPress={() => openExternal(file.url, pb.title)}>
-                {t('openExternal')}
-              </Button>
               <Button variant="glass" onPress={() => nav(-1)}>
                 {t('back')}
               </Button>
@@ -415,24 +430,29 @@ export function Player() {
             <Button variant="ghost" icon={<ArrowLeft className="h-6 w-6" />} onPress={() => nav(-1)} className="px-3" />
             <div className="min-w-0">
               <div className="truncate text-lg font-bold md:text-2xl">{pb.title}</div>
-              <div className="truncate text-sm text-white/60">{pb.label}</div>
+              {pb.label && pb.label !== pb.title && <div className="truncate text-sm text-white/60">{pb.label}</div>}
+            </div>
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              <Button focusKey="PREFS_BTN" variant="glass" icon={<SlidersHorizontal className="h-5 w-5" />} onPress={() => setPrefsOpen((x) => !x)} className="text-xs sm:text-sm"><span className="hidden sm:inline">Player</span></Button>
+              <Button focusKey="TRACKS_BTN" variant="glass" icon={<Captions className="h-5 w-5" />} onPress={() => setMenu((m) => !m)} className="text-xs sm:text-sm">
+                <span className="hidden sm:inline">{t('subAudio')}</span>
+              </Button>
+              {next && <Button variant="glass" icon={<Shuffle className="h-4 w-4" />} onPress={failover} className="text-xs sm:text-sm"><span className="hidden sm:inline">{t('tryNext')}</span></Button>}
             </div>
           </Zone>
-          <Zone className="bg-gradient-to-t from-black/90 to-transparent p-4 pb-6 md:p-8">
+          <Zone className="bg-gradient-to-t from-black/90 to-transparent p-4 pb-10 md:p-8">
             <SeekBar pos={pos} dur={dur} onSeek={(x) => v.current && (v.current.currentTime = x)} />
+            <div className="mt-1.5 flex justify-between text-xs tabular-nums text-white/80 sm:text-sm"><span>{fmt(pos)}</span><span>{fmt(dur)}</span></div>
             <div className="mt-3 flex items-center gap-2">
-              <Button variant="ghost" className="px-3" icon={<RotateCcw className="h-6 w-6" />} onPress={() => v.current && (v.current.currentTime -= 10)} />
+              <Button variant="ghost" className="px-2 sm:px-3" icon={<RotateCcw className="h-6 w-6" />} onPress={() => v.current && (v.current.currentTime = Math.max(0, v.current.currentTime - prefs.jumpSec))} />
               <Button
                 autoFocus
-                variant="primary"
-                className="h-14 w-14 rounded-full p-0"
-                icon={playing ? <Pause className="h-7 w-7 fill-current" /> : <Play className="h-7 w-7 fill-current" />}
+                variant="ghost"
+                className="px-2 text-white sm:px-3"
+                icon={playing ? <Pause className="h-8 w-8 fill-white text-white" /> : <Play className="h-8 w-8 fill-white text-white" />}
                 onPress={() => (v.current?.paused ? v.current.play() : v.current?.pause())}
               />
-              <Button variant="ghost" className="px-3" icon={<RotateCw className="h-6 w-6" />} onPress={() => v.current && (v.current.currentTime += 10)} />
-              <span className="ml-2 text-sm tabular-nums text-white/80">
-                {fmt(pos)} / {fmt(dur)}
-              </span>
+              <Button variant="ghost" className="px-2 sm:px-3" icon={<RotateCw className="h-6 w-6" />} onPress={() => v.current && (v.current.currentTime = Math.min(v.current.duration || 1e9, v.current.currentTime + prefs.jumpSec))} />
               <div className="ml-auto flex gap-2">
                 <div className="relative">
                   <Button variant="glass" onPress={() => setSpeedMenu((x) => !x)} className="min-w-[3.5rem] text-sm font-bold tabular-nums">
@@ -448,18 +468,124 @@ export function Player() {
                     </Zone>
                   )}
                 </div>
-                <Button focusKey="TRACKS_BTN" variant="glass" icon={<Captions className="h-5 w-5" />} onPress={() => setMenu((m) => !m)} className="text-sm">
-                  <span className="hidden md:inline">{t('subAudio')}</span>
-                </Button>
-                {next && <Button variant="glass" icon={<Shuffle className="h-4 w-4" />} onPress={failover} className="hidden text-sm sm:inline-flex">{t('tryNext')}</Button>}
-                <Button variant="glass" icon={<ExternalLink className="h-4 w-4" />} onPress={() => openExternal(file.url, pb.title)} className="text-sm">
-                  <span className="hidden sm:inline">VLC / MX</span>
-                </Button>
                 {/* a TV app already fills the screen; the browser's full-screen mode doesn't work there */}
                 {!isTV() && <Button variant="glass" className="px-3" icon={full ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />} onPress={toggleFull} />}
               </div>
             </div>
           </Zone>
+          {prefs.skipIntro && pb.type === 'series' && pos >= 5 && pos <= 180 && (
+            <button
+              type="button"
+              onClick={() => { if (v.current) v.current.currentTime = Math.min(v.current.duration || pos + 85, pos + 85); }}
+              className="fixed bottom-28 right-6 z-30 flex items-center gap-2 rounded-lg border border-white/25 bg-black/80 px-4 py-2.5 text-sm font-bold text-white backdrop-blur-md transition hover:bg-white hover:text-black"
+            >
+              <SkipForward className="h-4 w-4" /> Skip Intro
+            </button>
+          )}
+          {prefsOpen && (
+            <div id="morichPlayerPrefsPanel" className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md" onClick={() => setPrefsOpen(false)}>
+              <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#141414] p-5 text-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+                <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
+                  <div>
+                    <div className="text-base font-bold">Cinema Player Settings</div>
+                    <div className="text-xs text-white/50">Instant controls for Mobile, Web &amp; TV</div>
+                  </div>
+                  <button type="button" onClick={() => setPrefsOpen(false)} className="grid h-8 w-8 place-items-center rounded-full bg-white/10 text-sm text-white/80 hover:bg-white/20">&times;</button>
+                </div>
+
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-semibold">Skip intro button</div>
+                      <div className="text-xs text-white/50">Show quick +85s skip button on series</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => updatePrefs({ skipIntro: !prefs.skipIntro })}
+                      className={`h-7 w-12 rounded-full p-1 transition ${prefs.skipIntro ? 'bg-[#e50914]' : 'bg-white/15'}`}
+                    >
+                      <span className={`block h-5 w-5 rounded-full bg-white transition ${prefs.skipIntro ? 'translate-x-5' : 'translate-x-0'}`} />
+                    </button>
+                  </div>
+
+                  <div>
+                    <div className="mb-2 flex items-center justify-between">
+                      <div>
+                        <div className="text-sm font-semibold">Arrow keys &amp; seek jump</div>
+                        <div className="text-xs text-white/50">Jump step for remote &amp; player buttons</div>
+                      </div>
+                      <button type="button" onClick={() => updatePrefs({ jumpSec: 10 })} className="text-xs font-semibold text-white/50 hover:text-white">Reset</button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {[5, 10, 15, 30].map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          onClick={() => updatePrefs({ jumpSec: sec })}
+                          className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${prefs.jumpSec === sec ? 'bg-white text-black' : 'bg-white/10 text-white/75 hover:bg-white/20'}`}
+                        >
+                          {sec}s
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="mb-2 flex items-center justify-between">
+                      <div>
+                        <div className="text-sm font-semibold">Carry on from</div>
+                        <div className="text-xs text-white/50">Rewind slightly when resuming a title</div>
+                      </div>
+                      <button type="button" onClick={() => updatePrefs({ resumeBack: 2 })} className="text-xs font-semibold text-white/50 hover:text-white">Reset</button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {[{ v: 0, l: 'Exact' }, { v: 2, l: '2s earlier' }, { v: 5, l: '5s earlier' }, { v: 10, l: '10s earlier' }].map((opt) => (
+                        <button
+                          key={opt.v}
+                          type="button"
+                          onClick={() => updatePrefs({ resumeBack: opt.v })}
+                          className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${prefs.resumeBack === opt.v ? 'bg-white text-black' : 'bg-white/10 text-white/75 hover:bg-white/20'}`}
+                        >
+                          {opt.l}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-semibold">Auto-switch source on error</div>
+                      <div className="text-xs text-white/50">Automatically try backup mirror if stream fails</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => updatePrefs({ autoFallback: !prefs.autoFallback })}
+                      className={`h-7 w-12 rounded-full p-1 transition ${prefs.autoFallback ? 'bg-[#e50914]' : 'bg-white/15'}`}
+                    >
+                      <span className={`block h-5 w-5 rounded-full bg-white transition ${prefs.autoFallback ? 'translate-x-5' : 'translate-x-0'}`} />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => updatePrefs({ ...DEFAULT_PREFS })}
+                    className="rounded-lg bg-white/10 px-3.5 py-2 text-xs font-semibold text-white/80 hover:bg-white/20"
+                  >
+                    Reset all defaults
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPrefsOpen(false)}
+                    className="rounded-lg bg-[#e50914] px-5 py-2 text-xs font-bold text-white"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
           {menu && <TracksMenu tracks={tracks} onClose={() => (setMenu(false), setTimeout(() => setFocus('TRACKS_BTN'), 0))} />}
         </div>
       )}

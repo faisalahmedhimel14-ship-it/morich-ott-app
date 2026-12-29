@@ -1,20 +1,21 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'net.janala.app',
-  appName: 'Janala',
+  appId: 'com.insasoft.morichott',
+  appName: 'Morich OTT',
   webDir: 'dist',
   android: {
-    // BDIX servers are plain http:// on private IPs
     allowMixedContent: true,
     backgroundColor: '#07070a',
   },
-  server: { androidScheme: 'http', cleartext: true },
+  server: {
+    url: 'https://morichott.insatelbd.com/home',
+    androidScheme: 'https',
+    cleartext: true,
+    allowNavigation: ['morichott.insatelbd.com', '*.insatelbd.com', '192.168.*', '10.*'],
+  },
   plugins: {
-    // native HTTP: reads BDIX listings without CORS problems
     CapacitorHttp: { enabled: true },
-    // self-hosted live updates (no Capgo cloud): see src/lib/updater.ts
-    CapacitorUpdater: { autoUpdate: false, appReadyTimeout: 15000, autoDeleteFailed: true, autoDeletePrevious: true, resetWhenUpdate: true },
   },
 };
 

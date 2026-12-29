@@ -1,7 +1,7 @@
 import { byCategory, freshness } from '@janala/core';
 import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { TitleCard } from '../components/TitleCard';
 import { Chip, Zone } from '../components/ui';
 import { useLang } from '../lib/i18n';
@@ -25,14 +25,15 @@ const PAGE = 120;
 
 export function Browse() {
   const lang = useLang();
-  const { id = 'movies' } = useParams();
+  const _p = useParams(); const _l = useLocation(); const id = _p.id || _l.pathname.replace(/^\/+/, '');
   const catalog = useStore((s) => s.catalog);
   const rows = useStore((s) => s.rows);
   // the chosen category lives in the address (…/browse/movies?cat=South%20Indian), so coming back
   // from a movie returns to the same category instead of "All"
   const [params, setParams] = useSearchParams();
   const cat = params.get('cat') || 'all';
-  const setCat = (k: string) => setParams(k === 'all' ? {} : { cat: k }, { replace: true });
+  const yr = params.get('yr') || 'any';
+  const setFilter = (c: string, y: string) => { const n: Record<string,string> = {}; if (c !== 'all') n.cat = c; if (y !== 'any') n.yr = y; setParams(n, { replace: true }); setLimit(PAGE); };
   const [limit, setLimit] = useState(PAGE);
   const type = id === 'movies' ? 'movie' : id === 'series' ? 'series' : undefined;
   const row = rows.find((r) => r.id === id);
@@ -42,7 +43,7 @@ export function Browse() {
   }, [id]);
 
   const list = useMemo(() => {
-    if (type) return byCategory(catalog, cat, type);
+    if (type) { const base = byCategory(catalog, cat, type); return yr === 'any' ? base : yr === 'older' ? base.filter((x) => (x.year || 0) < 2020) : base.filter((x) => String(x.year || '') === yr); }
     // "See all" for a home row: same filter, whole catalog
     if (!row) return [];
     const keys = new Set(row.items.map((x) => x.key));
@@ -50,7 +51,7 @@ export function Browse() {
     const cats = sample ? sample.categories.filter((c) => row.items.every((x) => x.categories.includes(c))) : [];
     const more = cats.length ? catalog.filter((x) => cats.every((c) => x.categories.includes(c)) && !keys.has(x.key)) : [];
     return [...row.items, ...more.sort((a, b) => freshness(b) - freshness(a))];
-  }, [catalog, cat, type, row]);
+  }, [catalog, cat, yr, type, row]);
 
   // back from a movie: the remote lands on the same card again
   useEffect(() => {
@@ -77,8 +78,17 @@ export function Browse() {
       {type && (
         <Zone className="no-scrollbar -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 py-1 md:mx-0 md:px-0">
           {CATS.map(([k, en, bn]) => (
-            <Chip key={k} active={cat === k} onPress={() => (setCat(k), setLimit(PAGE))}>
+            <Chip key={k} active={cat === k} onPress={() => setFilter(k, yr)}>
               {lang === 'bn' ? bn : en}
+            </Chip>
+          ))}
+        </Zone>
+      )}
+      {type && (
+        <Zone className="no-scrollbar -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 py-1 md:mx-0 md:px-0">
+          {['any','2026','2025','2024','2023','2022','2021','2020','older'].map((y) => (
+            <Chip key={y} active={yr === y} onPress={() => setFilter(cat, y)}>
+              {y === 'any' ? (lang === 'bn' ? 'সব সাল' : 'Any year') : y === 'older' ? (lang === 'bn' ? 'পুরোনো' : 'Older') : y}
             </Chip>
           ))}
         </Zone>

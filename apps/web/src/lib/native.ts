@@ -69,13 +69,13 @@ interface NativePlayerPlugin {
 }
 const NativePlayer = registerPlugin<NativePlayerPlugin>('NativePlayer');
 
-/** Android: play in Janala's built-in ExoPlayer (all codecs, audio & subtitle tracks). null = not available. */
+/** Android: play in Morich OTT's built-in ExoPlayer (all codecs, audio & subtitle tracks). null = not available. */
 export async function playNative(o: { url: string; title?: string; startSec?: number; engine?: 'vlc' | 'exo' | 'mx' | 'vlcapp' | 'ask'; subs?: { url: string; label: string }[]; hasNext?: boolean; lang?: string }) {
   if (!isAndroid() || settings.get().nativePlayer === false) return null;
   try {
     return await NativePlayer.play(o);
   } catch (e) {
-    // the chosen player app isn't installed → caller falls back to Janala's own player
+    // the chosen player app isn't installed → caller falls back to Morich OTT's own player
     if ((e as { code?: string })?.code === 'missing') return { position: 0, duration: 0, reason: 'missing' };
     return null;
   }

@@ -5,13 +5,110 @@
     <meta name="google" content="notranslate" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#07070a" />
-    <meta name="description" content="Janala — সব BDIX FTP আর লাইভ টিভি সার্ভারের মুভি, সিরিজ, অ্যানিমেশন এক জায়গায়। Free & open source." />
+    <meta name="description" content="Morich OTT — সব BDIX FTP আর লাইভ টিভি সার্ভারের মুভি, সিরিজ, অ্যানিমেশন এক জায়গায়। Free & open source." />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <title>Janala</title>
-  </head>
+    <title>Morich OTT</title>
+  <script>try{localStorage.removeItem('morich_theme');document.documentElement.classList.remove('morich-light');}catch(e){}</script>
+</head>
   <body class="bg-ink-950 text-white antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
-  </body>
+  <script>(function(){setTimeout(()=>{fetch("/api/popup-poster?t="+Date.now()).then(r=>r.json()).then(d=>{if(!d||!d.enabled||!d.image_url)return;let rem=Math.max(1,Number(d.auto_close_sec||5));const o=document.createElement("div");o.id="insatelPopupModal";o.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(6px);";const im=d.link_url?`<a href="${d.link_url}" target="_blank"><img src="${d.image_url}" style="max-width:92vw;max-height:82vh;border-radius:16px;display:block;box-shadow:0 20px 60px rgba(0,0,0,0.8);"></a>`:`<img src="${d.image_url}" style="max-width:92vw;max-height:82vh;border-radius:16px;display:block;box-shadow:0 20px 60px rgba(0,0,0,0.8);">`;o.innerHTML=`<div style="position:relative;">${im}<div id="popCnt" style="position:absolute;top:12px;right:12px;padding:5px 12px;border-radius:999px;background:rgba(15,23,42,0.82);border:1px solid rgba(255,255,255,0.22);color:#fff;font-size:12px;font-weight:700;backdrop-filter:blur(6px);">${rem}s</div></div>`;document.body.appendChild(o);const tm=setInterval(()=>{rem--;const el=document.getElementById("popCnt");if(rem<=0){clearInterval(tm);o.remove();}else if(el){el.textContent=rem+"s";}},1000);}).catch(()=>{});},1200);})();</script>
+<script>(function(){const v="u-"+Math.random().toString(36).slice(2,8);const IGN=/^(skip ad|skip|ad|play|pause|mute|unmute|live tv|home|movies|series|search|all|more info|watch later|favourite|favorite|download|download app|open a video|back|close|next|prev|retry|settings|youtube|account|bangla|sports|hindi|kids|news|music|religious|documentary|entertainment|international)$/i;setInterval(()=>{const vid=document.querySelector("video");if(!vid||vid.paused||vid.ended)return;let nm=(window.__morichNowPlaying||"").trim();if(!nm){const h=document.querySelector("h1");const ht=h&&h.textContent?h.textContent.trim():"";if(ht&&!IGN.test(ht))nm=ht;}if(!nm||IGN.test(nm))return;const s=nm.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");if(!s||s.length<2)return;fetch("/api/heartbeat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({slug:s,viewer_id:v})}).catch(()=>{});},5000);})();</script>
+<script>(function(){fetch("/api/site-footer").then(r=>r.json()).then(d=>{if(!d||!d.footer)return;setInterval(()=>{document.querySelectorAll("footer,.footer,div,p").forEach(e=>{if(e.children.length===0&&e.textContent.includes("All rights reserved")&&e.textContent.trim()!==d.footer)e.textContent=d.footer;});},1000);}).catch(()=>{});})();</script>
+<script>(function(){let cfg=null,sec=0,busy=false;fetch("/api/video-ad?t="+Date.now()).then(r=>r.json()).then(d=>{cfg=d;}).catch(()=>{});function playAd(mv){busy=true;sec=0;const wasP=mv.paused;mv.pause();const o=document.createElement("div");o.id="insatelAdBox";o.style.cssText="position:fixed;inset:0;z-index:999999;background:#000;display:flex;align-items:center;justify-content:center;";o.innerHTML='<video id="insatelAdVid" autoplay playsinline style="width:100%;height:100%;object-fit:contain;"></video><div style="position:absolute;top:18px;left:18px;background:rgba(236,29,100,0.92);color:#fff;padding:6px 14px;border-radius:999px;font-weight:700;font-size:13px;">Sponsored by InsaTEL</div><button id="adSkip" disabled style="position:absolute;bottom:28px;right:24px;background:rgba(15,23,42,0.85);color:#fff;border:1px solid #fff;padding:10px 18px;border-radius:8px;font-weight:700;cursor:pointer;"></button>';document.body.appendChild(o);const av=document.getElementById("insatelAdVid"),sb=document.getElementById("adSkip");av.src=cfg.video_url;let rem=Number(cfg.skip_after||5);const done=()=>{o.remove();busy=false;if(!wasP)mv.play().catch(()=>{});};av.onended=done;av.onerror=done;const tm=setInterval(()=>{if(!document.getElementById("insatelAdBox"))return clearInterval(tm);if(rem>0){sb.textContent="Skip Ad in "+rem+"s";rem--;}else{sb.disabled=false;sb.textContent="Skip Ad >";sb.onclick=()=>{clearInterval(tm);done();};}},1000);}setInterval(()=>{if(busy||!cfg||!cfg.enabled||!cfg.has_video)return;const mv=Array.from(document.querySelectorAll("video")).find(v=>v.id!=="insatelAdVid"&&!v.paused);if(!mv)return;sec++;if(sec>=(cfg.interval_sec||180))playAd(mv);},1000);})();</script>
+<script>(function(){if(document.getElementById("morichTopBar"))return;const b=document.createElement("div");b.id="morichTopBar";b.style.cssText="position:fixed;top:14px;right:18px;z-index:9990;display:flex;align-items:center;gap:8px;font-family:system-ui,sans-serif;";const v=document.createElement("div");v.style.cssText="display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border-radius:999px;background:rgba(15,23,42,0.85);border:1px solid rgba(16,185,129,0.45);color:#e2e8f0;font-size:12px;font-weight:700;backdrop-filter:blur(8px);";v.innerHTML='<span style="width:8px;height:8px;border-radius:50%;background:#10b981;box-shadow:0 0 8px #10b981;"></span><span>Active Viewers: <b id="mLiveCnt" style="color:#34d399;">0</b></span>';b.appendChild(v);document.body.appendChild(b);function upd(){fetch("/api/live-stats").then(r=>r.json()).then(d=>{const e=document.getElementById("mLiveCnt");if(e)e.textContent=(d&&d.total_viewers!=null?d.total_viewers:0);}).catch(()=>{});}upd();setInterval(upd,5000);fetch("/api/app-apk?t="+Date.now()).then(r=>r.json()).then(d=>{if(!d||!d.available)return;const a=document.createElement("a");a.href=d.url;a.download="Morich-OTT.apk";a.textContent="Download App";a.style.cssText="padding:6px 14px;border-radius:999px;background:#ec1d64;color:#fff;font-weight:700;font-size:12px;text-decoration:none;box-shadow:0 4px 14px rgba(236,29,100,0.45);";b.appendChild(a);}).catch(()=>{});})();</script>
+<style>video::cue{font-size:0.9em;background:rgba(0,0,0,0.72);color:#fff;}
+@keyframes morichMarquee{0%{transform:translateX(100%)}100%{transform:translateX(-100%)}}.morich-ticker{display:inline-block;white-space:nowrap;animation:morichMarquee 22s linear infinite}
+*{scrollbar-width:none;-ms-overflow-style:none}*::-webkit-scrollbar{display:none;width:0;height:0}
+</style>
+<script>(function(){function t(){var b=document.getElementById("morichTopBar");if(!b)return;var path=location.pathname,isPlay=path.startsWith("/play"),isLive=path.startsWith("/live"),desk=window.innerWidth>=768;b.style.display=isPlay?"none":"flex";var ch=b.children;if(ch[0])ch[0].style.display=isLive?"inline-flex":"none";for(var i=1;i<ch.length;i++){if(ch[i].tagName==="A")ch[i].style.display=(isLive&&desk)?"inline-flex":"none";}}setInterval(t,300);t();})();</script>
+<script id="morichOtaScript">(function(){
+try{
+fetch("/api/app-apk?t="+Date.now(),{cache:"no-store"})
+.then(function(r){return r.json();})
+.then(function(d){
+if(!d)return;
+if(d.web_build){
+  var prev=localStorage.getItem("morich_web_build");
+  if(prev&&prev!==String(d.web_build)){
+    localStorage.setItem("morich_web_build",String(d.web_build));
+    if(window.caches&&caches.keys){
+      caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k);});});
+    }
+    location.reload(true);
+    return;
+  }
+  localStorage.setItem("morich_web_build",String(d.web_build));
+}
+var isAnd=/Android/i.test(navigator.userAgent||"");
+if(!isAnd||!d.available||!d.apk_mtime)return;
+var seen=localStorage.getItem("morich_apk_seen");
+var snooze=Number(localStorage.getItem("morich_apk_snooze")||0);
+if(seen===String(d.apk_mtime)||(snooze&&Date.now()-snooze<86400000))return;
+setTimeout(function(){
+  if(document.getElementById("morichUpdModal"))return;
+  var st=document.createElement("style");
+  st.textContent=
+    "@keyframes mUpdFade{from{opacity:0}to{opacity:1}}"
+    +"@keyframes mUpdSlide{from{opacity:0;transform:translateY(18px)}"
+    +"to{opacity:1;transform:translateY(0)}}"
+    +"#morichUpdModal,#morichUpdModal *{font-family:'Inter Variable','Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif !important;box-sizing:border-box;}"
+    +"#mUpdNow:focus,#mUpdLater:focus,#mUpdX:focus{outline:2px solid #fff;outline-offset:2px;}"
+    +"#mUpdNow:active{transform:scale(.985);opacity:.92;}";
+  document.head.appendChild(st);
+  var o=document.createElement("div");
+  o.id="morichUpdModal";
+  o.style.cssText=
+    "position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,0.82);"
+    +"backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);"
+    +"display:flex;align-items:center;justify-content:center;padding:20px;"
+    +"animation:mUpdFade .2s ease;";
+  var chk='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#e50914" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polyline points="20 6 9 17 4 12"/></svg>';
+  o.innerHTML=
+    '<div style="width:100%;max-width:380px;background:#141414;color:#fff;border:1px solid rgba(255,255,255,0.10);border-radius:18px;overflow:hidden;box-shadow:0 32px 80px rgba(0,0,0,0.92);animation:mUpdSlide .26s cubic-bezier(.16,1,.3,1);">'
+    +'<div style="height:2px;background:linear-gradient(90deg,#e50914 0%,#b20710 60%,transparent 100%);"></div>'
+    +'<div style="padding:24px 24px 20px;">'
+    +'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">'
+    +'<div style="display:flex;align-items:center;gap:11px;">'
+    +'<img src="/morich-badge.png" alt="Morich OTT" style="height:32px;width:auto;object-fit:contain;display:block;"/>'
+    +'<div style="height:18px;width:1px;background:rgba(255,255,255,0.14);"></div>'
+    +'<span style="font-size:11px;font-weight:700;letter-spacing:.10em;text-transform:uppercase;color:#a1a1aa;">Update '+(d.size_mb||3.3)+' MB</span>'
+    +'</div>'
+    +'<button id="mUpdX" aria-label="Close" style="width:30px;height:30px;border-radius:50%;border:none;background:rgba(255,255,255,0.07);color:#a1a1aa;font-size:16px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;">&times;</button>'
+    +'</div>'
+    +'<div style="font-size:21px;font-weight:700;letter-spacing:-0.025em;color:#ffffff;line-height:1.25;margin-bottom:8px;">A faster Morich OTT is ready</div>'
+    +'<div style="font-size:13.5px;color:#a1a1aa;line-height:1.5;margin-bottom:20px;">Upgrade to the latest release for instant channel playback, smoother streaming, and TV remote improvements.</div>'
+    +'<div style="border-top:1px solid rgba(255,255,255,0.08);border-bottom:1px solid rgba(255,255,255,0.08);padding:14px 0;margin-bottom:22px;display:flex;flex-direction:column;gap:10px;">'
+    +'<div style="display:flex;align-items:center;gap:10px;font-size:13px;color:#e4e4e7;">'+chk+'<span>Instant Live TV &amp; ultra-fast VOD loading</span></div>'
+    +'<div style="display:flex;align-items:center;gap:10px;font-size:13px;color:#e4e4e7;">'+chk+'<span>Refined dark cinema playback engine</span></div>'
+    +'<div style="display:flex;align-items:center;gap:10px;font-size:13px;color:#e4e4e7;">'+chk+'<span>Android Mobile &amp; Smart TV optimized</span></div>'
+    +'</div>'
+    +'<button id="mUpdNow" style="width:100%;height:48px;border:none;border-radius:10px;background:#e50914;color:#ffffff;font-size:15px;font-weight:700;letter-spacing:-0.01em;cursor:pointer;display:flex;align-items:center;justify-content:center;">Update Now</button>'
+    +'<button id="mUpdLater" style="width:100%;height:40px;margin-top:6px;border:none;border-radius:10px;background:transparent;color:#8e8e98;font-size:13.5px;font-weight:600;cursor:pointer;">Not now</button>'
+    +'</div></div>';
+  document.body.appendChild(o);
+  function dismiss(){
+    localStorage.setItem("morich_apk_snooze",String(Date.now()));
+    if(o&&o.parentNode)o.parentNode.removeChild(o);
+  }
+  var btnNow=document.getElementById("mUpdNow");
+  var btnLater=document.getElementById("mUpdLater");
+  var btnX=document.getElementById("mUpdX");
+  if(btnNow){
+    try{btnNow.focus();}catch(e){}
+    btnNow.onclick=function(){
+      localStorage.setItem("morich_apk_seen",String(d.apk_mtime));
+      window.location.href=d.url;
+      setTimeout(function(){if(o&&o.parentNode)o.parentNode.removeChild(o);},1200);
+    };
+  }
+  if(btnLater)btnLater.onclick=dismiss;
+  if(btnX)btnX.onclick=dismiss;
+},3500);
+}).catch(function(){});
+}catch(e){}
+})();</script>
+</body>
 </html>

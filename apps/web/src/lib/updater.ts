@@ -1,5 +1,5 @@
 /**
- * Auto-update for every Janala:
+ * Auto-update for every Morich OTT:
  *  • Android phone / TV : downloads the new app bundle in the background, switches on next launch
  *  • PC app (hub)        : the hub itself keeps the UI fresh (apps/hub/src/updater.ts); here we
  *                          only offer "reload" when it has a newer UI ready
@@ -51,7 +51,7 @@ async function androidUpdate(v: VersionInfo) {
   const running = cur.bundle.version === 'builtin' ? APP_VERSION : cur.bundle.version;
   if (vnum(v.version) <= vnum(running)) return;
   const b = await CapacitorUpdater.download({ url: `${UPDATE_BASE}/app/bundle.zip?v=${v.version}`, version: v.version });
-  await CapacitorUpdater.next({ id: b.id }); // used the next time Janala starts
+  await CapacitorUpdater.next({ id: b.id }); // used the next time Morich OTT starts
 }
 
 async function hubUpdate(v: VersionInfo) {

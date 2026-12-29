@@ -125,15 +125,7 @@ export function BackdropMotion({ title, files, delay = 2500, paused, className =
         />
       )}
 
-      {showMute && shown && mode && !isTV() && (
-        <button
-          onClick={toggleMute}
-          aria-label={muted ? 'Sound on' : 'Sound off'}
-          className="absolute bottom-[30%] right-5 z-10 grid h-11 w-11 animate-fadeIn place-items-center rounded-full border border-white/40 bg-black/30 text-white backdrop-blur transition hover:bg-white/20 md:right-12"
-        >
-          {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
-        </button>
-      )}
+      
     </div>
   );
 }

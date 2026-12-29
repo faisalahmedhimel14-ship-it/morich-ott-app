@@ -1,7 +1,7 @@
 /**
  * Phone version of the PC's shelf sharing (apps/hub/src/shelf.ts): after a scan, the newest titles of
  * each server are resolved to playable links and sent to the directory, so they show up in the
- * nationwide Janala Stremio addon. Lighter than the PC (fewer titles, 3 at a time, every 6 hours),
+ * nationwide Morich OTT Stremio addon. Lighter than the PC (fewer titles, 3 at a time, every 6 hours),
  * public servers only, only changes are uploaded, and off when "share servers" is off.
  * On a PC with the hub, the hub does this instead.
  */

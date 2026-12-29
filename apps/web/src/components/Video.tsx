@@ -78,6 +78,7 @@ export const Video = forwardRef<HTMLVideoElement | null, VideoProps>(function Vi
   { src, hls, startAt, autoPlay = true, className, style, rate = 1, poster, subs, autoSub, onError, onTime, onPlaying, onState, onTracks, onMuted },
   outer,
 ) {
+  if (src && /^https?:\/\//i.test(src) && !src.startsWith(location.origin)) src = '/stream?u=' + encodeURIComponent(src);
   const ref = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const cb = useRef(onTracks);
@@ -213,25 +214,30 @@ export const Video = forwardRef<HTMLVideoElement | null, VideoProps>(function Vi
       v.play().catch((e: unknown) => {
         if (cancelled || (e as { name?: string })?.name !== 'NotAllowedError' || v.muted) return;
         v.muted = true;
-        onMuted?.();
         v.play().catch(() => {});
+        const unlock = () => { v.muted = false; v.volume = 1; v.play().catch(() => {}); };
+        window.addEventListener('click', unlock, { capture: true, once: true });
+        window.addEventListener('touchend', unlock, { capture: true, once: true });
+        window.addEventListener('keydown', unlock, { once: true });
       });
     const isHls = hls || /\.m3u8(\?|$)/i.test(src);
-    if (isHls && !v.canPlayType('application/vnd.apple.mpegurl')) {
+    if (isHls) {
       // hls.js (~400 KB) is downloaded only the first time someone plays a stream
       import('hls.js').then(({ default: HlsCtor }) => {
         if (cancelled) return;
-        if (!HlsCtor.isSupported()) return onError?.('HLS not supported');
-        h = new HlsCtor({ enableWorker: true, lowLatencyMode: false, maxBufferLength: 30, renderTextTracksNatively: true });
-        hlsRef.current = h;
+        if (!HlsCtor.isSupported()) { if (v.canPlayType('application/vnd.apple.mpegurl')) { v.src = src; if (autoPlay) start(); return; } return onError?.('HLS not supported'); }
+        h = new HlsCtor({ enableWorker: true, lowLatencyMode: false, maxBufferLength: 30, renderTextTracksNatively: true, manifestLoadingMaxRetry: 2, levelLoadingMaxRetry: 3, fragLoadingMaxRetry: 5, manifestLoadingTimeOut: 8000, levelLoadingTimeOut: 8000, fragLoadingTimeOut: 10000 });
+        let netTry = 0; h.on(HlsCtor.Events.FRAG_LOADED, () => { netTry = 0; });
+        hlsRef.current = h; (window as any).__morichHls = h;
         h.loadSource(src);
         h.attachMedia(v);
         h.on(HlsCtor.Events.ERROR, (_e, d) => {
           if (!d.fatal) return;
           if (d.type === HlsCtor.ErrorTypes.MEDIA_ERROR) h?.recoverMediaError();
+          else if (d.type === HlsCtor.ErrorTypes.NETWORK_ERROR && started && netTry < 4) { netTry++; setTimeout(() => { if (!cancelled) h?.startLoad(); }, 1000 * netTry); }
           else onError?.(d.details);
         });
-        for (const ev of [HlsCtor.Events.MANIFEST_PARSED, HlsCtor.Events.AUDIO_TRACKS_UPDATED, HlsCtor.Events.SUBTITLE_TRACKS_UPDATED, HlsCtor.Events.AUDIO_TRACK_SWITCHED]) h.on(ev, publish);
+        for (const ev of [HlsCtor.Events.MANIFEST_PARSED, HlsCtor.Events.AUDIO_TRACKS_UPDATED, HlsCtor.Events.SUBTITLE_TRACKS_UPDATED, HlsCtor.Events.AUDIO_TRACK_SWITCHED]) h.on(ev, () => { publish(); if (ev === HlsCtor.Events.MANIFEST_PARSED && autoPlay) start(); });
         if (autoPlay) start();
       });
     } else {
@@ -243,10 +249,22 @@ export const Video = forwardRef<HTMLVideoElement | null, VideoProps>(function Vi
       started = true;
       publish();
     };
-    const onErr = () => onError?.(v.error?.message || 'media error ' + (v.error?.code ?? ''));
+    let triedTc = false, tcAt = 0;
+    const onErr = () => {
+      if (triedTc && Date.now() - tcAt < 5000) return;
+      if (!triedTc && !hls && src && !src.includes('/transcode?')) {
+        triedTc = true; tcAt = Date.now();
+        const raw = src.includes('/stream?u=') ? decodeURIComponent(src.split('/stream?u=')[1]) : src;
+        v.src = '/transcode?u=' + encodeURIComponent(raw);
+        v.load();
+        if (autoPlay) start();
+        return;
+      }
+      onError?.(v.error?.message || 'media error ' + (v.error?.code ?? ''));
+    };
     // a file that never starts (unsupported codec) → treat as error after 20s
     const stall = window.setTimeout(() => {
-      if (!v.currentTime && v.readyState < 2) onError?.('timeout');
+      if (!v.currentTime && v.readyState < 2) onErr();
     }, 20000);
     v.addEventListener('loadedmetadata', onMeta);
     v.addEventListener('error', onErr);
@@ -268,7 +286,7 @@ export const Video = forwardRef<HTMLVideoElement | null, VideoProps>(function Vi
       v.textTracks.removeEventListener?.('change', enforce);
       na?.removeEventListener?.('addtrack', publish);
       h?.destroy();
-      hlsRef.current = null;
+      hlsRef.current = null; if ((window as any).__morichHls === h) (window as any).__morichHls = null;
       v.querySelectorAll('track').forEach((t) => t.remove());
       added.current.clear();
       autoDone.current = false;
@@ -284,7 +302,7 @@ export const Video = forwardRef<HTMLVideoElement | null, VideoProps>(function Vi
       ref={ref}
       className={className}
       style={style}
-      poster={poster}
+      poster={poster || "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"}
       playsInline
       preload="auto"
       onTimeUpdate={(e) => onTime?.(e.currentTarget.currentTime, e.currentTarget.duration || 0)}

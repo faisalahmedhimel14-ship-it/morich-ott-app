@@ -70,7 +70,11 @@ export function TitleCard({ title, wide = false, index = 0, focusKey }: { title:
       <Poster title={title} className={`w-full ${wide ? 'aspect-video' : 'aspect-[2/3]'}`} />
       <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-between p-1.5">
         {isNew ? <span className="rounded-md bg-brand px-1.5 py-0.5 text-[0.625rem] font-bold tracking-wide">{t('newBadge')}</span> : <span />}
-        {title.quality && <span className="rounded-md bg-black/70 px-1.5 py-0.5 text-[0.625rem] font-semibold">{title.quality === '2160p' ? '4K' : title.quality.replace('p', 'P')}</span>}
+        {title.quality && <span className="rounded-md bg-black/75 px-1.5 py-0.5 text-[0.625rem] font-bold">{title.quality === '2160p' ? '4K' : title.quality === '1080p' ? 'FHD' : title.quality === '720p' ? 'HD' : title.quality.replace('p', 'P')}</span>}
+      </div>
+      <div className="pointer-events-none absolute inset-x-0 bottom-1.5 flex items-center justify-between px-1.5 transition group-hover:opacity-0">
+        {title.year ? <span className="rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-bold text-white/90">{title.year}</span> : <span />}
+        {title.meta?.rating ? <span className="rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-bold text-amber-400">★ {title.meta.rating}</span> : null}
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent p-2 pt-8 text-left opacity-0 transition group-hover:opacity-100 group-[.is-focused]:opacity-100">
         <div className="line-clamp-2 text-sm font-semibold leading-tight">{title.title}</div>

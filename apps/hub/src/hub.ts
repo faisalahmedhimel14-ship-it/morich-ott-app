@@ -1,3 +1,8 @@
+import * as _http from 'node:http';
+import * as _https from 'node:https';
+import { spawn as _spawn } from 'node:child_process';
+import { existsSync as _ex } from 'node:fs';
+import { Readable } from 'node:stream';
 /**
  * Janala Hub — double-click on any PC, then open the printed address on any
  * TV / phone / tablet browser in the same Wi-Fi. The Hub:
@@ -222,6 +227,7 @@ async function storeApi(req: IncomingMessage, res: ServerResponse, key: string) 
     JSON.parse(body.toString('utf8')); // must be valid JSON
     mkdirSync(LIB, { recursive: true });
     const tmp = file + '.tmp';
+    if (/^channels[:~]/.test(decodeURIComponent(key)) && _ex(file)) return send(res, 204, '');
     writeFileSync(tmp, body);
     renameSync(tmp, file);
     // new titles arrived from a scan → share them with the Stremio addon a little later
@@ -300,9 +306,92 @@ function send(res: ServerResponse, status: number, body: string, type = 'text/pl
   res.end(body);
 }
 
+
+async function transcodeRelay(req: IncomingMessage, res: ServerResponse) {
+  const u = new URL(req.url || '/', 'http://x').searchParams.get('u') || '';
+  if (!/^https?:\/\//i.test(u)) { res.writeHead(400); return res.end('bad url'); }
+  res.writeHead(200, { 'Content-Type': 'video/mp4', 'Cache-Control': 'no-store' });
+  const ff = _spawn('/usr/bin/ffmpeg', [
+    '-hide_banner', '-loglevel', 'error', '-reconnect', '1', '-reconnect_streamed', '1',
+    '-i', u, '-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'libx264', '-preset', 'ultrafast',
+    '-crf', '24', '-pix_fmt', 'yuv420p', '-vf', 'scale=-2:min(720\\,ih)',
+    '-c:a', 'aac', '-ac', '2', '-b:a', '128k',
+    '-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-f', 'mp4', 'pipe:1'
+  ]);
+  ff.stdout.pipe(res);
+  req.on('close', () => { try { ff.kill('SIGKILL'); } catch {} });
+  ff.on('error', () => { if (!res.headersSent) res.writeHead(502); res.end(); });
+}
+
+const _httpAgent = new _http.Agent({ keepAlive: true, maxSockets: 128, keepAliveMsecs: 15000 });
+const _httpsAgent = new _https.Agent({ keepAlive: true, maxSockets: 128, keepAliveMsecs: 15000, rejectUnauthorized: false });
+let _vodOffCache = { at: 0, val: false };
+function _isVodCacheOff() {
+  const now = Date.now();
+  if (now - _vodOffCache.at > 10000) _vodOffCache = { at: now, val: _ex('/opt/insatel-livetv/data/vod_cache_off') };
+  return _vodOffCache.val;
+}
+function _pipeNative(target: string, req: IncomingMessage, res: ServerResponse, isM3u: boolean, hops = 0) {
+  const parsed = new URL(target);
+  const isTls = parsed.protocol === 'https:';
+  const mod = isTls ? _https : _http;
+  const headers: Record<string, string> = { 'User-Agent': 'Mozilla/5.0', 'Accept': '*/*', 'Connection': 'keep-alive' };
+  if (!isM3u && req.headers.range) headers['Range'] = String(req.headers.range);
+  const upReq = mod.request(parsed, { method: 'GET', headers, agent: isTls ? _httpsAgent : _httpAgent, timeout: 20000 }, (upRes) => {
+    const st = upRes.statusCode || 502;
+    if ([301, 302, 303, 307, 308].includes(st) && upRes.headers.location && hops < 5) {
+      upRes.resume();
+      return _pipeNative(new URL(upRes.headers.location, target).toString(), req, res, isM3u, hops + 1);
+    }
+    const ct = String(upRes.headers['content-type'] || 'application/octet-stream');
+    if (isM3u || /mpegurl/i.test(ct) || /\.m3u8(\?|$)/i.test(target)) {
+      const chunks: Buffer[] = [];
+      upRes.on('data', (c) => chunks.push(c));
+      upRes.on('end', () => {
+        const out = Buffer.concat(chunks).toString('utf8').split(/\r?\n/).map((l) => {
+          const t = l.trim();
+          if (!t) return l;
+          if (t.startsWith('#')) return l.replace(/URI="([^"]+)"/g, (_, a) => 'URI="/stream?u=' + encodeURIComponent(new URL(a, target).toString()) + '"');
+          return '/stream?u=' + encodeURIComponent(new URL(t, target).toString());
+        }).join('\n');
+        if (!res.headersSent) res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'public, max-age=2', 'Access-Control-Allow-Origin': '*' });
+        res.end(out);
+      });
+      upRes.on('error', () => { if (!res.headersSent) send(res, 502, 'm3u error'); else res.end(); });
+      return;
+    }
+    const cc = _isVodCacheOff() && !/\.(ts|m4s|aac)(\?|$)/i.test(target) ? 'no-store' : 'public, max-age=600';
+    const rh: Record<string, string> = { 'Content-Type': ct, 'Cache-Control': cc, 'Access-Control-Allow-Origin': '*' };
+    for (const k of ['content-length', 'content-range', 'accept-ranges']) {
+      const v = upRes.headers[k];
+      if (v) rh[k] = String(v);
+    }
+    if (!res.headersSent) res.writeHead(st, rh);
+    upRes.pipe(res);
+    const cleanup = () => { try { upReq.destroy(); upRes.destroy(); } catch {} };
+    res.on('close', cleanup);
+    upRes.on('error', () => { try { res.end(); } catch {} });
+  });
+  upReq.on('timeout', () => { upReq.destroy(); if (!res.headersSent) send(res, 504, 'upstream timeout'); });
+  upReq.on('error', (e) => { if (!res.headersSent) send(res, 502, String(e.message || e)); else try { res.end(); } catch {} });
+  req.on('close', () => { if (!res.writableEnded) try { upReq.destroy(); } catch {} });
+  upReq.end();
+}
+async function streamRelay(req: IncomingMessage, res: ServerResponse) {
+  try {
+    const u = new URL(req.url || '/', 'http://x').searchParams.get('u') || '';
+    if (!u) return send(res, 400, 'Missing u');
+    const target = await safeTarget(u);
+    const isM3u = /\.m3u8(\?|$)/i.test(target);
+    _pipeNative(target, req, res, isM3u, 0);
+  } catch (e) { send(res, 502, String(e)); }
+}
+
 const server = createServer(async (req, res) => {
   if (!isLocalClient(req)) return send(res, 403, 'Janala Hub only serves your local network');
   try {
+    if (req.method === 'GET' && req.url?.startsWith('/stream?')) return await streamRelay(req, res);
+    if (req.method === 'GET' && req.url?.startsWith('/transcode?')) return await transcodeRelay(req, res);
     if (req.method === 'POST' && req.url === '/proxy') return await proxy(req, res);
     if (req.method === 'POST' && req.url === '/probe') return await probeMany(req, res);
     if (req.url?.startsWith('/store/')) return await storeApi(req, res, req.url.slice(7));

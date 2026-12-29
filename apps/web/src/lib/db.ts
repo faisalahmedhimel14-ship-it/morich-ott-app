@@ -1,7 +1,7 @@
 /**
  * Persistence.
  *  • Opened from the PC app (hub): the library lives on the PC (/store/…), so Brave, Edge, the TV
- *    browser and phones on the Wi-Fi all share one Janala. IndexedDB keeps a local copy.
+ *    browser and phones on the Wi-Fi all share one Morich OTT. IndexedDB keeps a local copy.
  *  • Elsewhere: IndexedDB (memory fallback on very old TVs).
  */
 import { createStore, get, set, del } from 'idb-keyval';
@@ -14,6 +14,7 @@ try {
   store = null;
 }
 
+const isLocalOnly = (k: string) => k === 'progress' || k === 'prefs' || k.startsWith('watch') || k.startsWith('fav') || k.startsWith('history');
 export const onHub = typeof window !== 'undefined' && (window as unknown as { __BDIX_HUB__?: boolean }).__BDIX_HUB__ === true;
 const hubUrl = (key: string) => `/store/${encodeURIComponent(key)}`;
 
@@ -50,33 +51,51 @@ function saveHub(key: string, value: unknown) {
 
 export const db = {
   async get<T>(key: string): Promise<T | undefined> {
-    if (onHub) {
+    const isBig = key.startsWith('items:') || key === 'metas';
+    if (onHub && isBig) {
+      const cached = await local<T>(key);
+      if (cached !== undefined) {
+        try {
+          const tsKey = 'm_sync_' + key;
+          const last = Number(localStorage.getItem(tsKey) || 0);
+          if (Date.now() - last > 1800000) {
+            localStorage.setItem(tsKey, String(Date.now()));
+            fetch(hubUrl(key), { cache: 'default' })
+              .then((r) => (r.ok && (r.headers.get('content-type') ?? '').includes('json') ? r.json() : undefined))
+              .then((v) => { if (v !== undefined) saveLocal(key, v); })
+              .catch(() => {});
+          }
+        } catch {}
+        return cached;
+      }
+    }
+    if (onHub && !isLocalOnly(key)) {
       try {
-        const r = await fetch(hubUrl(key), { cache: 'no-store' });
+        const r = await fetch(hubUrl(key), { cache: isBig ? 'default' : 'no-store' });
         if (r.ok && (r.headers.get('content-type') ?? '').includes('json')) {
           const v = (await r.json()) as T;
           saveLocal(key, v);
+          if (isBig) { try { localStorage.setItem('m_sync_' + key, String(Date.now())); } catch {} }
           return v;
         }
         if (r.status === 404) {
-          // first time on this PC: move what this browser already had onto the PC
           const old = await local<T>(key);
           if (old !== undefined) saveHub(key, old);
           return old;
         }
       } catch {
-        /* hub unreachable → local copy */
+        /* hub unreachable -> local copy */
       }
     }
     return local<T>(key);
   },
   async set(key: string, value: unknown) {
     await saveLocal(key, value);
-    if (onHub) saveHub(key, value);
+    if (onHub && !isLocalOnly(key)) saveHub(key, value);
   },
   async del(key: string) {
     mem.delete(key);
     if (store) await del(key, store).catch(() => {});
-    if (onHub) fetch(hubUrl(key), { method: 'DELETE' }).catch(() => {});
+    if (onHub && !isLocalOnly(key)) fetch(hubUrl(key), { method: 'DELETE' }).catch(() => {});
   },
 };

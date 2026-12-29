@@ -15,7 +15,7 @@ const run = (cmd) => execSync(cmd, { cwd: web, stdio: 'inherit' });
 if (!existsSync(android)) run('npx cap add android');
 run('npx cap sync android');
 
-const pkgDir = join(android, 'app/src/main/java/net/janala/app');
+const pkgDir = join(android, 'app/src/main/java/com/insasoft/morichott');
 mkdirSync(pkgDir, { recursive: true });
 for (const f of ['ExternalPlayerPlugin.java', 'NativePlayerPlugin.java', 'JanalaPlayerActivity.java', 'JanalaVlcActivity.java']) copyFileSync(join(web, 'android-extras', f), join(pkgDir, f));
 mkdirSync(join(android, 'app/src/main/res/drawable-xhdpi'), { recursive: true });

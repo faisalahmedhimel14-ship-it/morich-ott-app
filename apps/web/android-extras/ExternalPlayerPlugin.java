@@ -1,4 +1,4 @@
-package net.janala.app;
+package com.insasoft.morichott;
 
 import android.content.ActivityNotFoundException;
 import android.content.Intent;

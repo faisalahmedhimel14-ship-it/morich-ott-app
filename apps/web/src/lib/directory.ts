@@ -57,7 +57,7 @@ export const directory = {
   pairUrl: (code: string) => `${base()}/pair/${code}`,
 };
 
-/** Once a day: tells the directory "one device used Janala today" with a random id (nothing else). */
+/** Once a day: tells the directory "one device used Morich OTT today" with a random id (nothing else). */
 export function sayHello() {
   try {
     const day = new Date().toDateString();

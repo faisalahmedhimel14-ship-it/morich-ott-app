@@ -10,7 +10,7 @@ export interface Settings {
   /** Android: use the built-in ExoPlayer instead of the web player */
   nativePlayer: boolean;
   /** Android player engine: VLC plays almost everything; ExoPlayer is the lighter fallback */
-  /** vlc / exo = Janala's own player; mx / vlcapp = that app; ask = Android's "Open with" every time */
+  /** vlc / exo = Morich OTT's own player; mx / vlcapp = that app; ask = Android's "Open with" every time */
   playerEngine: 'vlc' | 'exo' | 'mx' | 'vlcapp' | 'ask';
   /** Home rows kept on top, in this order (e.g. ['animation', 'anime']) */
   pinRows: string[];
@@ -31,7 +31,7 @@ const DEFAULTS: Settings = {
   playerEngine: 'vlc',
   pinRows: [],
   subLang: 'auto',
-  bgTrailer: true,
+  bgTrailer: false,
   directoryUrl: (import.meta.env.VITE_DIRECTORY_URL as string) || 'https://janala-directory.janala-bd.workers.dev',
 };
 
