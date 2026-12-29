@@ -126,7 +126,7 @@ if (!g.includes('morich-release.p12')) {
         }
     }
     buildTypes {`);
-  g = g.replace('        release {\n', '        release {\n            signingConfig signingConfigs.release\n');
+  g = g.replace('    buildTypes {\n        release {\n', '    buildTypes {\n        release {\n            signingConfig signingConfigs.release\n');
 }
 
 writeFileSync(gradle, g);
