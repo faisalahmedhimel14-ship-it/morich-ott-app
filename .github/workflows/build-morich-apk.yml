@@ -22,12 +22,23 @@ jobs:
       - run: rm -rf apps/web/android && node scripts/android-setup.mjs
       - run: npx --yes @capacitor/assets@3 generate --android --iconBackgroundColor '#07070a' --splashBackgroundColor '#07070a'
         working-directory: apps/web
-      - name: Build Morich OTT APK (Mobile + Android TV + ExoPlayer + libVLC)
+      - name: Build Signed Morich OTT Release APK
         working-directory: apps/web/android
+        env:
+          MORICH_KEYSTORE_B64: ${{ secrets.MORICH_KEYSTORE_B64 }}
+          MORICH_KEYSTORE_PASS: ${{ secrets.MORICH_KEYSTORE_PASS }}
+          MORICH_VERSION_CODE: ${{ 300 + github.run_number }}
+          MORICH_VERSION_NAME: 3.0.${{ github.run_number }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk $GITHUB_WORKSPACE/Morich-OTT-v3.apk
+          if [ -n "$MORICH_KEYSTORE_B64" ]; then
+            echo "$MORICH_KEYSTORE_B64" | base64 -d > app/morich-release.p12
+            ./gradlew assembleRelease --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk $GITHUB_WORKSPACE/Morich-OTT-v3.apk
+          else
+            ./gradlew assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk $GITHUB_WORKSPACE/Morich-OTT-v3.apk
+          fi
           ls -lh $GITHUB_WORKSPACE/Morich-OTT-v3.apk
       - uses: actions/upload-artifact@v4
         with:

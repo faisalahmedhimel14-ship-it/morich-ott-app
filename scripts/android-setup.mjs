@@ -17,7 +17,7 @@ run('npx cap sync android');
 
 const pkgDir = join(android, 'app/src/main/java/com/insasoft/morichott');
 mkdirSync(pkgDir, { recursive: true });
-for (const f of ['ExternalPlayerPlugin.java', 'NativePlayerPlugin.java', 'JanalaPlayerActivity.java', 'JanalaVlcActivity.java']) copyFileSync(join(web, 'android-extras', f), join(pkgDir, f));
+for (const f of ['ExternalPlayerPlugin.java', 'NativePlayerPlugin.java', 'JanalaPlayerActivity.java', 'JanalaVlcActivity.java', 'AppUpdaterPlugin.java']) copyFileSync(join(web, 'android-extras', f), join(pkgDir, f));
 mkdirSync(join(android, 'app/src/main/res/drawable-xhdpi'), { recursive: true });
 copyFileSync(join(web, 'android-extras/banner.png'), join(android, 'app/src/main/res/drawable-xhdpi/banner.png'));
 
@@ -35,6 +35,7 @@ if (!src.includes('ExternalPlayerPlugin')) {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ExternalPlayerPlugin.class);
         registerPlugin(NativePlayerPlugin.class);
+        registerPlugin(AppUpdaterPlugin.class);
         super.onCreate(savedInstanceState);
         // intro sound + auto-play next video without an extra tap
         this.bridge.getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
@@ -42,7 +43,8 @@ if (!src.includes('ExternalPlayerPlugin')) {
 }`);
   writeFileSync(main, src);
 }
-if (!src.includes('NativePlayerPlugin')) writeFileSync(main, src.replace('registerPlugin(ExternalPlayerPlugin.class);', 'registerPlugin(ExternalPlayerPlugin.class);\n        registerPlugin(NativePlayerPlugin.class);'));
+if (!src.includes('NativePlayerPlugin')) writeFileSync(main, src.replace('registerPlugin(ExternalPlayerPlugin.class);', 'registerPlugin(ExternalPlayerPlugin.class);\n        registerPlugin(NativePlayerPlugin.class);
+        registerPlugin(AppUpdaterPlugin.class);'));
 
 // manifest: Android TV launcher, plain-http BDIX servers, microphone for voice search
 const mf = join(android, 'app/src/main/AndroidManifest.xml');
@@ -51,6 +53,7 @@ const add = (needle, text) => {
   if (!m.includes(text.trim().split('\n')[0].trim())) m = m.replace(needle, text + needle);
 };
 add('<application', `    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -95,5 +98,37 @@ if (!g.includes('libvlc'))
 if (!g.includes('abiFilters'))
   g = g.replace('testInstrumentationRunner', `ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
         testInstrumentationRunner`);
+
+// Ensure FileProvider exposes cache-path for in-app APK updates
+const fp = join(android, 'app/src/main/res/xml/file_paths.xml');
+if (existsSync(fp)) {
+  let fpx = readFileSync(fp, 'utf8');
+  if (!fpx.includes('cache-path')) {
+    fpx = fpx.replace('</paths>', '    <cache-path name="morich_updates" path="." />\n</paths>');
+    writeFileSync(fp, fpx);
+  }
+}
+
+// Auto-increment versionCode + Release signing config (PKCS12)
+if (!g.includes('MORICH_VERSION_CODE')) {
+  g = g.replace(/versionCode\s+\d+/, 'versionCode (System.getenv("MORICH_VERSION_CODE") ?: "300").toInteger()');
+  g = g.replace(/versionName\s+"[^"]+"/, 'versionName (System.getenv("MORICH_VERSION_NAME") ?: "3.0.0")');
+}
+if (!g.includes('morich-release.p12')) {
+  g = g.replace('    buildTypes {', `    signingConfigs {
+        release {
+            if (file("morich-release.p12").exists()) {
+                storeFile file("morich-release.p12")
+                storeType "PKCS12"
+                storePassword System.getenv("MORICH_KEYSTORE_PASS") ?: "MorichInsaSoft2026!"
+                keyAlias "morich"
+                keyPassword System.getenv("MORICH_KEYSTORE_PASS") ?: "MorichInsaSoft2026!"
+            }
+        }
+    }
+    buildTypes {`);
+  g = g.replace('        release {\n', '        release {\n            signingConfig signingConfigs.release\n');
+}
+
 writeFileSync(gradle, g);
 console.log('✓ Android project ready (phone + Android TV) →', android);
