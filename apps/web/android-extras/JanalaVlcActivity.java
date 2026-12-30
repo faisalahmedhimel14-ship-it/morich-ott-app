@@ -140,6 +140,7 @@ public class JanalaVlcActivity extends Activity {
                     addSubtitles();
                     preferLanguages();
                 }
+                if (mode == 0 && hud.getVisibility() == View.VISIBLE) ui.post(hideHud);
                 playBtn.setText("❚❚");
                 break;
             case MediaPlayer.Event.Paused:
@@ -147,7 +148,7 @@ public class JanalaVlcActivity extends Activity {
                 break;
             case MediaPlayer.Event.Buffering:
                 if (started) {
-                    if (e.getBuffering() < 100f) showHud("বাফার হচ্ছে " + Math.round(e.getBuffering()) + "%", 0);
+                    if (e.getBuffering() < 95f) showHud("বাফার হচ্ছে " + Math.round(e.getBuffering()) + "%", 2500);
                     else if (mode == 0) ui.post(hideHud);
                 }
                 break;
@@ -156,7 +157,9 @@ public class JanalaVlcActivity extends Activity {
                 timeLen.setText(fmt(lengthMs));
                 break;
             case MediaPlayer.Event.TimeChanged:
-                lastTimeMs = e.getTimeChanged();
+                long tNow = e.getTimeChanged();
+                if (tNow != lastTimeMs && mode == 0 && hud.getVisibility() == View.VISIBLE) ui.post(hideHud);
+                lastTimeMs = tNow;
                 if (!dragging) {
                     timeNow.setText(fmt(lastTimeMs));
                     if (lengthMs > 0) bar.setProgress((int) (1000L * lastTimeMs / lengthMs));
